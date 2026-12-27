@@ -1,0 +1,300 @@
+---
+import Layout from '../layouts/Layout.astro';
+import {
+  formatShortDate,
+  formatYearMonth,
+  getAllPosts,
+  getCategorySummary,
+  getTagSummary,
+} from '../lib/posts';
+
+const posts = getAllPosts();
+const categories = getCategorySummary(posts);
+const tags = getTagSummary(posts);
+const pinnedPosts = posts.filter((p) => p.pinned);
+const latestDate = posts[0]?.date ?? '-';
+
+const monthGroups = new Map<string, typeof posts>();
+for (const post of posts) {
+  const key = post.date.slice(0, 7);
+  if (!monthGroups.has(key)) monthGroups.set(key, []);
+  monthGroups.get(key)!.push(post);
+}
+const groupedEntries = [...monthGroups.entries()];
+---
+
+<Layout>
+  <section class="hero">
+    <div class="hero-eyebrow">genelix / lifelog</div>
+    <h1 class="hero-title">일상과 생각의 기록</h1>
+    <p class="hero-desc">
+      가벼운 일상의 메모와 AI와 함께 정리한 생각들을 <code>posts/</code> 폴더에 마크다운으로 남기면,
+      목록과 링크가 자동으로 생성되어 이곳에 발행됩니다.
+    </p>
+    <div class="stats-row">
+      <span class="stat-item"><strong>{posts.length}</strong>개의 기록</span>
+      <span class="stat-item"><strong>{categories.length}</strong>개 카테고리</span>
+      <span class="stat-item"><strong>{tags.length}</strong>개 태그</span>
+      <span class="stat-item">최근 기록 <strong>{latestDate}</strong></span>
+    </div>
+  </section>
+
+  <div class="index-wrap">
+    <section class="controls" aria-label="검색 및 필터">
+      <div class="search-box">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          id="search-input"
+          class="search-input"
+          type="search"
+          placeholder="제목, 내용 요약, 태그로 검색..."
+          autocomplete="off"
+        />
+        <button id="search-clear" class="search-clear" type="button" hidden aria-label="검색어 지우기">
+          초기화
+        </button>
+      </div>
+
+      <div class="filter-bar" role="tablist" aria-label="카테고리 필터">
+        <button class="filter-pill is-active" type="button" data-category="all">
+          전체 <span class="pill-count">{posts.length}</span>
+        </button>
+        {categories.map((cat) => (
+          <button class="filter-pill" type="button" data-category={cat.key}>
+            {cat.label} <span class="pill-count">{cat.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div id="active-tag-banner" class="active-tag-banner" hidden>
+        <span>태그 필터: <strong id="active-tag-name"></strong></span>
+        <button id="tag-reset-btn" class="tag-reset-btn" type="button">해제</button>
+      </div>
+    </section>
+
+    {pinnedPosts.length > 0 && (
+      <section class="pinned-section" id="pinned-section">
+        <h2 class="section-label">고정된 글</h2>
+        <div class="pinned-grid">
+          {pinnedPosts.map((post) => (
+            <a class="pinned-card" href={post.url}>
+              <div class="pinned-meta">
+                <span class="badge-cat">{post.categoryLabel}</span>
+                <span class="badge-pin">{post.date}</span>
+              </div>
+              <h3 class="pinned-title">{post.title}</h3>
+              {post.summary && <p class="pinned-summary">{post.summary}</p>}
+            </a>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section id="timeline-section" aria-label="전체 기록 목록">
+      <div class="section-label">
+        <span>전체 타임라인</span>
+        <span id="visible-count">{posts.length}개 표시</span>
+      </div>
+
+      {groupedEntries.map(([ym, groupPosts]) => (
+        <div class="month-group" data-month-group>
+          <h2 class="month-heading">
+            <span>{formatYearMonth(ym)}</span>
+            <span class="month-count" data-month-count>{groupPosts.length}</span>
+          </h2>
+          <ul class="post-list">
+            {groupPosts.map((post) => {
+              const searchText = [
+                post.title,
+                post.summary,
+                post.categoryLabel,
+                post.category,
+                ...post.tags,
+              ]
+                .join(' ')
+                .toLowerCase();
+              return (
+                <li
+                  class="post-item"
+                  data-post-item
+                  data-category={post.category}
+                  data-tags={post.tags.join(',')}
+                  data-search={searchText}
+                >
+                  <a class="post-row" href={post.url}>
+                    <time class="post-date-col" datetime={post.date}>
+                      {formatShortDate(post.date)}
+                    </time>
+                    <div class="post-body-col">
+                      <div class="post-title-line">
+                        <h3 class="post-title">{post.title}</h3>
+                        <span class="badge-cat">{post.categoryLabel}</span>
+                      </div>
+                      {post.summary && <p class="post-summary">{post.summary}</p>}
+                      <div class="post-meta-line">
+                        <span>약 {post.readingTime}분</span>
+                        {post.tags.map((tag) => (
+                          <span class="tag-chip" data-tag-trigger={tag}>#{tag}</span>
+                        ))}
+                      </div>
+                    </div>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+
+      <div id="empty-state" class="empty-state" hidden>
+        조건에 맞는 기록이 없습니다. 검색어나 필터를 초기화해 보세요.
+      </div>
+    </section>
+
+    {tags.length > 0 && (
+      <section class="tag-section" aria-label="태그 모아보기">
+        <h2 class="section-label">태그 모아보기</h2>
+        <div class="tag-cloud">
+          {tags.map((item) => (
+            <button class="tag-cloud-btn" type="button" data-tag-btn={item.tag}>
+              #{item.tag} <span class="pill-count">{item.count}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+
+  <script is:inline>
+    (() => {
+      const searchInput = document.getElementById('search-input');
+      const searchClear = document.getElementById('search-clear');
+      const categoryBtns = Array.from(document.querySelectorAll('[data-category]')).filter(
+        (el) => el.tagName === 'BUTTON'
+      );
+      const tagCloudBtns = Array.from(document.querySelectorAll('[data-tag-btn]'));
+      const tagTriggers = Array.from(document.querySelectorAll('[data-tag-trigger]'));
+      const activeTagBanner = document.getElementById('active-tag-banner');
+      const activeTagName = document.getElementById('active-tag-name');
+      const tagResetBtn = document.getElementById('tag-reset-btn');
+      const pinnedSection = document.getElementById('pinned-section');
+      const postItems = Array.from(document.querySelectorAll('[data-post-item]'));
+      const monthGroups = Array.from(document.querySelectorAll('[data-month-group]'));
+      const visibleCount = document.getElementById('visible-count');
+      const emptyState = document.getElementById('empty-state');
+
+      const params = new URLSearchParams(window.location.search);
+      let state = {
+        query: params.get('q') || '',
+        category: params.get('category') || 'all',
+        tag: params.get('tag') || '',
+      };
+
+      if (searchInput && state.query) searchInput.value = state.query;
+
+      function syncUrl() {
+        const next = new URLSearchParams();
+        if (state.query) next.set('q', state.query);
+        if (state.category && state.category !== 'all') next.set('category', state.category);
+        if (state.tag) next.set('tag', state.tag);
+        const qs = next.toString();
+        const url = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+        window.history.replaceState({}, '', url);
+      }
+
+      function applyFilters() {
+        const q = state.query.trim().toLowerCase();
+        const isFiltered = Boolean(q || state.category !== 'all' || state.tag);
+        let total = 0;
+
+        for (const item of postItems) {
+          const itemCat = item.getAttribute('data-category') || '';
+          const itemTags = (item.getAttribute('data-tags') || '').split(',').filter(Boolean);
+          const itemSearch = item.getAttribute('data-search') || '';
+
+          const matchCat = state.category === 'all' || itemCat === state.category;
+          const matchTag = !state.tag || itemTags.includes(state.tag);
+          const matchQuery = !q || itemSearch.includes(q);
+          const show = matchCat && matchTag && matchQuery;
+
+          item.hidden = !show;
+          if (show) total += 1;
+        }
+
+        for (const group of monthGroups) {
+          const items = Array.from(group.querySelectorAll('[data-post-item]'));
+          const shownInGroup = items.filter((el) => !el.hidden).length;
+          group.hidden = shownInGroup === 0;
+          const countEl = group.querySelector('[data-month-count]');
+          if (countEl) countEl.textContent = String(shownInGroup);
+        }
+
+        if (visibleCount) visibleCount.textContent = `${total}개 표시`;
+        if (emptyState) emptyState.hidden = total > 0;
+        if (pinnedSection) pinnedSection.hidden = isFiltered;
+        if (searchClear) searchClear.hidden = !state.query;
+
+        for (const btn of categoryBtns) {
+          btn.classList.toggle('is-active', btn.getAttribute('data-category') === state.category);
+        }
+        for (const btn of tagCloudBtns) {
+          btn.classList.toggle('is-active', btn.getAttribute('data-tag-btn') === state.tag);
+        }
+
+        if (activeTagBanner && activeTagName) {
+          activeTagBanner.hidden = !state.tag;
+          activeTagName.textContent = state.tag ? `#${state.tag}` : '';
+        }
+
+        syncUrl();
+      }
+
+      searchInput?.addEventListener('input', (e) => {
+        state.query = e.target.value;
+        applyFilters();
+      });
+
+      searchClear?.addEventListener('click', () => {
+        state.query = '';
+        if (searchInput) searchInput.value = '';
+        applyFilters();
+        searchInput?.focus();
+      });
+
+      for (const btn of categoryBtns) {
+        btn.addEventListener('click', () => {
+          state.category = btn.getAttribute('data-category') || 'all';
+          applyFilters();
+        });
+      }
+
+      for (const btn of tagCloudBtns) {
+        btn.addEventListener('click', () => {
+          const clicked = btn.getAttribute('data-tag-btn') || '';
+          state.tag = state.tag === clicked ? '' : clicked;
+          applyFilters();
+        });
+      }
+
+      for (const chip of tagTriggers) {
+        chip.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const clicked = chip.getAttribute('data-tag-trigger') || '';
+          state.tag = state.tag === clicked ? '' : clicked;
+          applyFilters();
+        });
+      }
+
+      tagResetBtn?.addEventListener('click', () => {
+        state.tag = '';
+        applyFilters();
+      });
+
+      applyFilters();
+    })();
+  </script>
+</Layout>

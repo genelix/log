@@ -1,0 +1,20 @@
+{
+  "name": "genelix-lifelog",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "일상 기록과 AI로 정리한 생각을 마크다운으로 남기고 GitHub Pages에 자동 발행하는 블로그",
+  "scripts": {
+    "dev": "node scripts/sync-index.mjs && astro dev",
+    "sync": "node scripts/sync-index.mjs",
+    "build": "node scripts/sync-index.mjs && astro build",
+    "preview": "astro preview",
+    "publish": "bash scripts/publish.sh"
+  },
+  "dependencies": {
+    "@astrojs/rss": "^4.0.11",
+    "@astrojs/sitemap": "^3.3.0",
+    "astro": "^5.7.0",
+    "gray-matter": "^4.0.3"
+  }
+}

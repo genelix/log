@@ -1,0 +1,155 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import {
+  REPO_URL,
+  formatKoreanDate,
+  getAllPosts,
+  withBase,
+  type PostEntry,
+} from '../../lib/posts';
+import { encodeSlugPath } from '../../../scripts/post-utils.mjs';
+
+export function getStaticPaths() {
+  const posts = getAllPosts();
+  return posts.map((post, idx) => ({
+    params: { slug: post.slug },
+    props: {
+      post,
+      newerPost: idx > 0 ? posts[idx - 1] : null,
+      olderPost: idx < posts.length - 1 ? posts[idx + 1] : null,
+    },
+  }));
+}
+
+interface Props {
+  post: PostEntry;
+  newerPost: PostEntry | null;
+  olderPost: PostEntry | null;
+}
+
+const { post, newerPost, olderPost } = Astro.props;
+const { Content } = post;
+const tocHeadings = post.headings.filter((h) => h.depth === 2 || h.depth === 3);
+const hasToc = tocHeadings.length >= 2;
+const editUrl = `${REPO_URL}/edit/main/${encodeSlugPath(post.repoPath)}`;
+const homeUrl = withBase('/');
+---
+
+<Layout title={post.title} description={post.summary || `${post.title} — lifelog`}>
+  <div class:list={['article-layout', { 'has-toc': hasToc }]}>
+    <article class="article-main">
+      <a class="back-link" href={homeUrl}>← 전체 목록</a>
+
+      <header class="article-header">
+        <div class="article-meta-top">
+          <a class="badge-cat" href={`${homeUrl}?category=${encodeURIComponent(post.category)}`}>
+            {post.categoryLabel}
+          </a>
+          <time datetime={post.date}>{formatKoreanDate(post.date)}</time>
+          {post.updated && <span>(수정: {formatKoreanDate(post.updated)})</span>}
+          <span>약 {post.readingTime}분</span>
+        </div>
+
+        <h1 class="article-title">{post.title}</h1>
+        {post.summary && <p class="article-summary">{post.summary}</p>}
+
+        {post.tags.length > 0 && (
+          <div class="article-tags">
+            {post.tags.map((tag) => (
+              <a class="tag-chip" href={`${homeUrl}?tag=${encodeURIComponent(tag)}`}>
+                #{tag}
+              </a>
+            ))}
+          </div>
+        )}
+      </header>
+
+      {hasToc && (
+        <details class="toc-mobile">
+          <summary>목차 ({tocHeadings.length})</summary>
+          <ul class="toc-list">
+            {tocHeadings.map((h) => (
+              <li class={`depth-${h.depth}`}>
+                <a href={`#${h.slug}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <div class:list={['prose', { 'hide-first-h1': post.hideFirstH1 }]}>
+        <Content />
+      </div>
+
+      <footer class="article-footer">
+        <div class="source-actions">
+          <span>파일: <code>{post.repoPath}</code></span>
+          <div class="source-links">
+            <a class="source-link" href={post.githubUrl} target="_blank" rel="noreferrer">
+              GitHub 원문 보기
+            </a>
+            <a class="source-link" href={editUrl} target="_blank" rel="noreferrer">
+              편집하기
+            </a>
+          </div>
+        </div>
+
+        {(newerPost || olderPost) && (
+          <nav class="post-nav" aria-label="이전 및 다음 글">
+            {olderPost ? (
+              <a class="post-nav-card prev" href={olderPost.url}>
+                <span class="post-nav-label">← 이전 기록</span>
+                <span class="post-nav-title">{olderPost.title}</span>
+              </a>
+            ) : (
+              <div />
+            )}
+            {newerPost && (
+              <a class="post-nav-card next" href={newerPost.url}>
+                <span class="post-nav-label">다음 기록 →</span>
+                <span class="post-nav-title">{newerPost.title}</span>
+              </a>
+            )}
+          </nav>
+        )}
+      </footer>
+    </article>
+
+    {hasToc && (
+      <aside class="toc-desktop" aria-label="목차">
+        <p class="toc-title">목차</p>
+        <ul class="toc-list">
+          {tocHeadings.map((h) => (
+            <li class={`depth-${h.depth}`}>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    )}
+  </div>
+
+  <script is:inline>
+    (() => {
+      for (const pre of document.querySelectorAll('.prose pre')) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'code-copy-btn';
+        btn.textContent = '복사';
+        btn.addEventListener('click', async () => {
+          const code = pre.querySelector('code')?.textContent || pre.textContent || '';
+          try {
+            await navigator.clipboard.writeText(code);
+            btn.textContent = '완료';
+            setTimeout(() => {
+              btn.textContent = '복사';
+            }, 1400);
+          } catch {
+            btn.textContent = '실패';
+          }
+        });
+        pre.appendChild(btn);
+      }
+    })();
+  </script>
+</Layout>
