@@ -16,7 +16,7 @@ git add -A
 if [[ $# -ge 1 && -n "$1" ]]; then
   MSG="$*"
 else
-  ADDED=$(git diff --cached --name-only --diff-filter=A -- 'posts/*.md' 'posts/**/*.md' | head -n 1 || true)
+  ADDED=$(git -c core.quotepath=false diff --cached --name-only --diff-filter=A -- 'posts/*.md' 'posts/**/*.md' | head -n 1 || true)
   TODAY=$(date '+%Y-%m-%d %H:%M')
   if [[ -n "$ADDED" ]]; then
     NAME=$(basename "$ADDED" .md)
